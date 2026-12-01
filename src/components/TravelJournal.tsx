@@ -1,33 +1,19 @@
 import { useState } from 'react';
-import type { GameState } from '../hooks/useGameState';
+import type { GameState, LogEntry } from '../hooks/useGameState';
 
 interface TravelJournalProps {
   gameState: GameState;
+  onRestart: () => void;
 }
 
-interface JournalEntry {
-  day: number;
-  time: string;
-  weather: string;
-  entry: string;
-}
+const TONE_CLASS: Record<LogEntry['tone'], string> = {
+  info: 'text-amber-200/80',
+  good: 'text-emerald-300',
+  bad: 'text-red-300',
+  epic: 'text-amber-300 font-bold',
+};
 
-export default function TravelJournal({ gameState }: TravelJournalProps) {
-  const [entries] = useState<JournalEntry[]>([
-    {
-      day: 1,
-      time: 'Matin',
-      weather: 'Clair',
-      entry: "Nous avons levé l'ancre du port de Tortuga. L'équipage est en pleine forme et l'aventure nous attend !",
-    },
-    {
-      day: 1,
-      time: 'Soir',
-      weather: 'Clair',
-      entry: 'Première journée en mer sans encombre. Le soleil se couche dans une explosion de couleurs oranges et violettes.',
-    },
-  ]);
-
+export default function TravelJournal({ gameState, onRestart }: TravelJournalProps) {
   const [activeTab, setActiveTab] = useState<'journal' | 'discoveries' | 'crew'>('journal');
 
   const getMoodEmoji = (mood: GameState['crewMood']) => {
@@ -64,6 +50,14 @@ export default function TravelJournal({ gameState }: TravelJournalProps) {
     { key: 'crew' as const, label: '👥 Équipage' },
   ];
 
+  const krakenState = gameState.phase === 'won'
+    ? 'Vaincu'
+    : gameState.phase === 'kraken'
+      ? `${gameState.krakenHp} / ${gameState.krakenMaxHp} PV`
+      : gameState.phase === 'lost'
+        ? 'Navire perdu'
+        : 'En approche';
+
   return (
     <div className="flex flex-col">
       <div className="flex flex-wrap gap-2 mb-4" role="tablist" aria-label="Journal de bord">
@@ -95,7 +89,7 @@ export default function TravelJournal({ gameState }: TravelJournalProps) {
       >
         {activeTab === 'journal' && (
           <div className="space-y-4">
-            <div className="text-center mb-4">
+            <div className="text-center mb-2">
               <span className="text-amber-300/60 text-sm">
                 {getTimeEmoji(gameState.timeOfDay)} Jour {gameState.daysAtSea} - {gameState.timeOfDay === 'dawn' ? 'Aube' : gameState.timeOfDay === 'day' ? 'Journée' : gameState.timeOfDay === 'dusk' ? 'Crépuscule' : 'Nuit'}
               </span>
@@ -104,20 +98,39 @@ export default function TravelJournal({ gameState }: TravelJournalProps) {
               </div>
             </div>
 
-            {entries.map((entry, i) => (
-              <div key={i} className="border-l-2 border-amber-700/50 pl-4 py-2">
-                <div className="flex flex-wrap items-center gap-2 text-amber-400/60 text-xs mb-1">
-                  <span>Jour {entry.day}</span>
-                  <span aria-hidden="true">•</span>
-                  <span>{entry.time}</span>
-                  <span aria-hidden="true">•</span>
-                  <span>{entry.weather}</span>
-                </div>
-                <p className="text-amber-200/80 text-sm leading-relaxed" style={{ fontFamily: 'Georgia, serif' }}>
-                  {entry.entry}
-                </p>
+            <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+              <div className="rounded-lg bg-amber-900/20 px-2 py-2">
+                <div className="text-amber-500/60">Distance</div>
+                <div className="font-bold text-amber-200">{gameState.distance.toFixed(1)} lieues</div>
               </div>
-            ))}
+              <div className="rounded-lg bg-amber-900/20 px-2 py-2">
+                <div className="text-amber-500/60">Découvertes</div>
+                <div className="font-bold text-amber-200">{gameState.discoveries.length}</div>
+              </div>
+              <div className="rounded-lg bg-amber-900/20 px-2 py-2">
+                <div className="text-amber-500/60">Prises</div>
+                <div className="font-bold text-amber-200">{gameState.fishCaught}</div>
+              </div>
+              <div className="rounded-lg bg-amber-900/20 px-2 py-2">
+                <div className="text-amber-500/60">Kraken</div>
+                <div className="font-bold text-amber-200">{krakenState}</div>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {gameState.log.slice(0, 10).map((entry) => (
+                <div key={entry.id} className="border-l-2 border-amber-700/50 pl-4 py-1">
+                  <div className="flex flex-wrap items-center gap-2 text-amber-400/60 text-xs mb-1">
+                    <span>Jour {entry.day}</span>
+                    <span aria-hidden="true">•</span>
+                    <span>{entry.time}</span>
+                  </div>
+                  <p className={`text-sm leading-relaxed ${TONE_CLASS[entry.tone]}`} style={{ fontFamily: 'Georgia, serif' }}>
+                    {entry.text}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
@@ -152,8 +165,8 @@ export default function TravelJournal({ gameState }: TravelJournalProps) {
                 <div
                   className="h-full rounded-full transition-all duration-500"
                   style={{
-                    width: `${gameState.supplies}%`,
-                    background: gameState.supplies > 60 ? '#10b981' : gameState.supplies > 30 ? '#f59e0b' : '#ef4444',
+                    width: `${gameState.crewMood === 'happy' ? 100 : gameState.crewMood === 'neutral' ? 66 : gameState.crewMood === 'restless' ? 33 : 10}%`,
+                    background: gameState.crewMood === 'happy' ? '#10b981' : gameState.crewMood === 'neutral' ? '#f59e0b' : '#ef4444',
                   }}
                 />
               </div>
@@ -187,6 +200,16 @@ export default function TravelJournal({ gameState }: TravelJournalProps) {
                 <div className="text-amber-400/50 text-xs">Renommée</div>
               </div>
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm('Recommencer le voyage ? La progression actuelle sera perdue.')) onRestart();
+              }}
+              className="min-h-11 w-full rounded-lg border border-red-700/50 bg-red-950/50 px-4 py-2 text-sm font-bold text-red-200 transition hover:bg-red-900/60 active:scale-95"
+            >
+              Recommencer le voyage
+            </button>
           </div>
         )}
       </div>

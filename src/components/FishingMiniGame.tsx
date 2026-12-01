@@ -14,21 +14,21 @@ export default function FishingMiniGame({ onCatch }: FishingMiniGameProps) {
   const [isFishing, setIsFishing] = useState(false);
   const [fishPosition, setFishPosition] = useState(80);
   const [hookPosition, setHookPosition] = useState(20);
-  const [tension, setTension] = useState(50);
+  const [progress, setProgress] = useState(45);
   const [caught, setCaught] = useState(false);
   const [lost, setLost] = useState(false);
   const [message, setMessage] = useState('');
   const fishRef = useRef(80);
   const hookRef = useRef(20);
-  const tensionRef = useRef(50);
+  const progressRef = useRef(45);
 
   const reset = useCallback(() => {
     fishRef.current = 80;
     hookRef.current = 20;
-    tensionRef.current = 50;
+    progressRef.current = 45;
     setFishPosition(80);
     setHookPosition(20);
-    setTension(50);
+    setProgress(45);
     setCaught(false);
     setLost(false);
     setMessage('');
@@ -38,26 +38,26 @@ export default function FishingMiniGame({ onCatch }: FishingMiniGameProps) {
     if (!isFishing || caught || lost) return;
 
     const interval = window.setInterval(() => {
-      const fish = clamp(fishRef.current + (Math.random() - 0.5) * 18, FISH_MIN, FISH_MAX);
+      const fish = clamp(fishRef.current + (Math.random() - 0.5) * 28, FISH_MIN, FISH_MAX);
       fishRef.current = fish;
       setFishPosition(fish);
 
       const distance = Math.abs(fish - hookRef.current);
-      const next = clamp(tensionRef.current + (distance < 12 ? 4 : -1), 0, 100);
-      tensionRef.current = next;
-      setTension(next);
+      const next = clamp(progressRef.current + (distance < 12 ? 3 : -2), 0, 100);
+      progressRef.current = next;
+      setProgress(next);
 
       if (next >= 100) {
         const value = Math.floor(Math.random() * 50) + 10;
         setCaught(true);
-        setMessage(`🐟 Pêche miraculeuse ! +${value} pièces`);
+        setMessage(`🐟 Belle prise ! +${value} pièces et 4 % de vivres`);
         play('loot', 0.8);
         onCatch(value);
       } else if (next <= 0) {
         setLost(true);
-        setMessage("Le poisson s'est échappé...");
+        setMessage("Le poisson s'est échappé... La ligne s'est détendue.");
       }
-    }, 100);
+    }, 120);
 
     return () => window.clearInterval(interval);
   }, [isFishing, caught, lost, onCatch, play]);
@@ -67,7 +67,7 @@ export default function FishingMiniGame({ onCatch }: FishingMiniGameProps) {
     const timer = window.setTimeout(() => {
       setIsFishing(false);
       reset();
-    }, caught ? 2200 : 1500);
+    }, caught ? 2200 : 1600);
     return () => window.clearTimeout(timer);
   }, [caught, lost, reset]);
 
@@ -76,7 +76,7 @@ export default function FishingMiniGame({ onCatch }: FishingMiniGameProps) {
     setHookPosition(prev => {
       const target = fishRef.current;
       const distance = target - prev;
-      const step = Math.max(8, Math.abs(distance) * 0.55);
+      const step = Math.max(5, Math.abs(distance) * 0.4);
       const next = clamp(prev + Math.sign(distance) * step, FISH_MIN, FISH_MAX);
       hookRef.current = next;
       return next;
@@ -84,7 +84,7 @@ export default function FishingMiniGame({ onCatch }: FishingMiniGameProps) {
   }, [play]);
 
   const startFishing = () => {
-    play('click', 0.5);
+    play('splash', 0.5);
     reset();
     setIsFishing(true);
   };
@@ -96,7 +96,7 @@ export default function FishingMiniGame({ onCatch }: FishingMiniGameProps) {
           🎣 Le poisson mordra-t-il ?
         </h4>
         <p className="text-amber-400/60 text-sm text-center max-w-xs">
-          Jetez votre ligne, suivez le poisson et moulinez avant que la ligne ne casse.
+          Jetez votre ligne, suivez le poisson et moulinez sans laisser la prise retomber à zéro.
         </p>
         <button
           type="button"
@@ -127,7 +127,7 @@ export default function FishingMiniGame({ onCatch }: FishingMiniGameProps) {
           }}
           aria-hidden="true"
         >
-          <span className="text-3xl">🐟</span>
+          <img src="./images/fish.webp" alt="" className="h-10 w-14 rounded object-cover" />
         </div>
 
         <div
@@ -146,16 +146,16 @@ export default function FishingMiniGame({ onCatch }: FishingMiniGameProps) {
         <div
           className="absolute bottom-2 left-2 right-2 h-4 bg-gray-800 rounded-full overflow-hidden"
           role="progressbar"
-          aria-label="Tension de la ligne"
+          aria-label="Progression de la prise"
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-valuenow={Math.round(tension)}
+          aria-valuenow={Math.round(progress)}
         >
           <div
             className="h-full transition-all duration-100"
             style={{
-              width: `${tension}%`,
-              background: tension > 80 ? '#ef4444' : tension > 50 ? '#f59e0b' : '#10b981',
+              width: `${progress}%`,
+              background: progress < 30 ? '#ef4444' : progress < 70 ? '#f59e0b' : '#10b981',
             }}
           />
         </div>

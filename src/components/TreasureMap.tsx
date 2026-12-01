@@ -7,42 +7,40 @@ interface MapLocation {
   label: string;
   type: 'treasure' | 'danger' | 'landmark' | 'route';
   description: string;
-  found: boolean;
 }
 
 interface TreasureMapProps {
+  discoveries: string[];
   onDiscover?: (label: string) => void;
 }
 
-const START_LOCATIONS: MapLocation[] = [
-  { x: 75, y: 20, label: 'Île du Crâne', type: 'danger', description: 'Gardée par des esprits maudits !', found: false },
-  { x: 30, y: 45, label: 'Baie des Sirènes', type: 'landmark', description: 'Un magnifique lagon.', found: false },
-  { x: 60, y: 65, label: 'Le Casier de Davy Jones', type: 'danger', description: 'Le cimetière sous-marin.', found: false },
-  { x: 82, y: 78, label: "X marque l'endroit !", type: 'treasure', description: 'Le légendaire trésor du Kraken !', found: false },
-  { x: 20, y: 25, label: 'Port du Mort', type: 'landmark', description: 'Un port pour pirates et vauriens.', found: false },
-  { x: 45, y: 35, label: 'Récif du Serpent', type: 'danger', description: 'Des récifs cachés.', found: false },
-  { x: 55, y: 85, label: 'Hauts-fonds des Sirènes', type: 'landmark', description: 'Des eaux traîtresses.', found: false },
+const LOCATIONS: MapLocation[] = [
+  { x: 75, y: 20, label: 'Île du Crâne', type: 'danger', description: 'Gardée par des esprits maudits !' },
+  { x: 30, y: 45, label: 'Baie des Sirènes', type: 'landmark', description: 'Un magnifique lagon.' },
+  { x: 60, y: 65, label: 'Le Casier de Davy Jones', type: 'danger', description: 'Le cimetière sous-marin.' },
+  { x: 82, y: 78, label: "X marque l'endroit !", type: 'treasure', description: 'Le légendaire trésor du Kraken !' },
+  { x: 20, y: 25, label: 'Port du Mort', type: 'landmark', description: 'Un port pour pirates et vauriens.' },
+  { x: 45, y: 35, label: 'Récif du Serpent', type: 'danger', description: 'Des récifs cachés.' },
+  { x: 55, y: 85, label: 'Hauts-fonds des Sirènes', type: 'landmark', description: 'Des eaux traîtresses.' },
 ];
 
-export default function TreasureMap({ onDiscover }: TreasureMapProps) {
+export default function TreasureMap({ discoveries, onDiscover }: TreasureMapProps) {
   const { play } = useAudio();
   const [isRolledUp, setIsRolledUp] = useState(true);
   const [hoveredLoc, setHoveredLoc] = useState<number | null>(null);
   const [selectedLoc, setSelectedLoc] = useState<number | null>(null);
-  const [locations, setLocations] = useState<MapLocation[]>(START_LOCATIONS);
 
   const handleLocation = (index: number) => {
-    const location = locations[index];
+    const location = LOCATIONS[index];
+    const found = discoveries.includes(location.label);
     play('loot', 0.5);
     setSelectedLoc(index);
-    if (!location.found) onDiscover?.(location.label);
-    setLocations(prev => prev.map((item, itemIndex) => (
-      itemIndex === index ? { ...item, found: !item.found } : item
-    )));
+    if (!found) onDiscover?.(location.label);
   };
 
-  const foundCount = locations.filter(l => l.found).length;
-  const selected = selectedLoc === null ? null : locations[selectedLoc];
+  const foundCount = LOCATIONS.filter(location => discoveries.includes(location.label)).length;
+  const selected = selectedLoc === null ? null : LOCATIONS[selectedLoc];
+  const selectedFound = selected ? discoveries.includes(selected.label) : false;
 
   const getIcon = (type: MapLocation['type'], found: boolean) => {
     if (type === 'treasure') return found ? '💰' : '❌';
@@ -100,39 +98,44 @@ export default function TreasureMap({ onDiscover }: TreasureMapProps) {
             width: '400px',
             maxWidth: '82vw',
             height: '320px',
-            background:
-              'radial-gradient(ellipse at 30% 30%, #d4b96a 0%, #c9a84c 20%, #b8932a 40%, #a0782c 60%, #8B6914 80%, #6B4400 100%)',
+            backgroundColor: '#a0782c',
+            backgroundImage: "url('/images/parchment.webp')",
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
           }}
         >
           <div className="absolute inset-0 opacity-30" aria-hidden="true" />
 
-          {locations.map((location, i) => (
-            <button
-              key={location.label}
-              type="button"
-              onClick={() => handleLocation(i)}
-              onMouseEnter={() => setHoveredLoc(i)}
-              onMouseLeave={() => setHoveredLoc(null)}
-              onFocus={() => setSelectedLoc(i)}
-              aria-label={`${location.label} : ${location.found ? 'trouvé' : 'à explorer'}`}
-              aria-pressed={location.found}
-              className="absolute z-20 flex h-11 w-11 items-center justify-center transition-[filter] hover:brightness-125"
-              style={{
-                left: `${location.x}%`,
-                top: `${location.y}%`,
-                transform: 'translate(-50%, -50%)',
-              }}
-            >
-              <span className="text-2xl drop-shadow-lg" aria-hidden="true">
-                {getIcon(location.type, location.found)}
-              </span>
-              {hoveredLoc === i && (
-                <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-black/80 text-amber-200 text-xs px-2 py-1 rounded whitespace-nowrap z-30">
-                  {location.label}
-                </div>
-              )}
-            </button>
-          ))}
+          {LOCATIONS.map((location, i) => {
+            const found = discoveries.includes(location.label);
+            return (
+              <button
+                key={location.label}
+                type="button"
+                onClick={() => handleLocation(i)}
+                onMouseEnter={() => setHoveredLoc(i)}
+                onMouseLeave={() => setHoveredLoc(null)}
+                onFocus={() => setSelectedLoc(i)}
+                aria-label={`${location.label} : ${found ? 'trouvé' : 'à explorer'}`}
+                aria-pressed={found}
+                className="absolute z-20 flex h-11 w-11 items-center justify-center transition-[filter] hover:brightness-125"
+                style={{
+                  left: `${location.x}%`,
+                  top: `${location.y}%`,
+                  transform: 'translate(-50%, -50%)',
+                }}
+              >
+                <span className="text-2xl drop-shadow-lg" aria-hidden="true">
+                  {getIcon(location.type, found)}
+                </span>
+                {hoveredLoc === i && (
+                  <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-black/80 text-amber-200 text-xs px-2 py-1 rounded whitespace-nowrap z-30">
+                    {location.label}
+                  </div>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -145,7 +148,7 @@ export default function TreasureMap({ onDiscover }: TreasureMapProps) {
           Enrouler
         </button>
         <div className="text-amber-300/60 text-xs">
-          Trouvés : {foundCount}/{locations.length}
+          Trouvés : {foundCount}/{LOCATIONS.length}
         </div>
       </div>
 
@@ -153,9 +156,13 @@ export default function TreasureMap({ onDiscover }: TreasureMapProps) {
         <div className="max-w-sm text-center bg-black/30 border border-amber-800/30 rounded-lg px-4 py-3" aria-live="polite">
           <div className="text-amber-200 text-sm font-bold">{selected.label}</div>
           <p className="text-amber-100/70 text-xs mt-1">{selected.description}</p>
-          <p className="text-amber-500/50 text-xs mt-1">{selected.found ? 'Repéré sur la carte.' : 'Pas encore exploré.'}</p>
+          <p className="text-amber-500/50 text-xs mt-1">{selectedFound ? 'Repéré sur la carte.' : 'Pas encore exploré.'}</p>
         </div>
       )}
+
+      <p className="max-w-sm text-center text-[11px] text-amber-400/50">
+        Chaque lieu découvert rapporte 10 or, 5 renommée et 2 lieues. Les découvertes restent acquises.
+      </p>
     </div>
   );
 }

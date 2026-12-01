@@ -1,11 +1,19 @@
-// Sons locaux, generes pour le jeu : plus aucune requete vers actions.google.com.
-type SoundKey = 'ambient' | 'fire' | 'click' | 'loot';
+// Sons locaux generes pour le jeu : mp3 en priorite, ogg en secours.
+type SoundKey = 'ambient' | 'fire' | 'click' | 'loot' | 'kraken' | 'splash' | 'creak';
 
-const SOUND_URLS: Record<SoundKey, string> = {
-  ambient: './audio/ocean.ogg',
-  fire: './audio/cannon.ogg',
-  click: './audio/click.ogg',
-  loot: './audio/coin.ogg',
+interface SoundSource {
+  primary: string;
+  fallback?: string;
+}
+
+const SOUND_URLS: Record<SoundKey, SoundSource> = {
+  ambient: { primary: './audio/music_sea.mp3', fallback: './audio/ocean.ogg' },
+  fire: { primary: './audio/cannon.mp3', fallback: './audio/cannon.ogg' },
+  click: { primary: './audio/click.mp3', fallback: './audio/click.ogg' },
+  loot: { primary: './audio/coin.mp3', fallback: './audio/coin.ogg' },
+  kraken: { primary: './audio/kraken_roar.mp3' },
+  splash: { primary: './audio/splash.mp3' },
+  creak: { primary: './audio/creak.mp3' },
 };
 
 const sounds = new Map<SoundKey, HTMLAudioElement>();
@@ -15,9 +23,19 @@ let ambientRequested = false;
 function getSound(key: SoundKey): HTMLAudioElement {
   let audio = sounds.get(key);
   if (!audio) {
-    audio = new Audio(SOUND_URLS[key]);
+    const source = SOUND_URLS[key];
+    audio = new Audio(source.primary);
     audio.preload = 'auto';
     if (key === 'ambient') audio.loop = true;
+    if (source.fallback) {
+      const fallback = source.fallback;
+      audio.addEventListener('error', () => {
+        if (audio && audio.src !== fallback) {
+          audio.src = fallback;
+          void audio.play().catch(() => {});
+        }
+      }, { once: true });
+    }
     sounds.set(key, audio);
   }
   return audio;

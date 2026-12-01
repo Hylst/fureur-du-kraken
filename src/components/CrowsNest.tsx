@@ -1,9 +1,14 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useAudio } from '../hooks/useAudio';
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 
 interface CrowsNestProps {
   wheelAngle: number;
-  onDiscover?: (label: string) => void;
+  discoveryCount: number;
+  lookoutCount: number;
+  lookoutMax: number;
+  onObserve: () => boolean;
+  onSighting: (type: Sighting['type'], label: string) => void;
 }
 
 interface Sighting {
@@ -11,6 +16,7 @@ interface Sighting {
   x: number;
   y: number;
   type: 'ship' | 'land' | 'whale' | 'dolphin';
+  label: string;
   discovered: boolean;
 }
 
@@ -21,6 +27,15 @@ const SIGHTING_LABELS: Record<Sighting['type'], string> = {
   dolphin: 'Dauphins',
 };
 
+const LAND_NAMES = [
+  'Île des Brumes',
+  'Île du Corbeau',
+  'Île aux Épices',
+  'Île des Naufragés',
+  'Île du Phare',
+  'Île des Murmures',
+];
+
 const SIGHTING_MESSAGES: Record<Sighting['type'], string> = {
   ship: "Voilier à l'horizon ! Possible cible...",
   land: "Terre en vue ! Une île inconnue ?",
@@ -28,48 +43,74 @@ const SIGHTING_MESSAGES: Record<Sighting['type'], string> = {
   dolphin: 'Dauphins qui nagent avec nous !',
 };
 
-export default function CrowsNest({ wheelAngle, onDiscover }: CrowsNestProps) {
+const OBSERVE_COOLDOWN = 1500;
+
+export default function CrowsNest({
+  wheelAngle,
+  discoveryCount,
+  lookoutCount,
+  lookoutMax,
+  onObserve,
+  onSighting,
+}: CrowsNestProps) {
   const { play } = useAudio();
+  const reducedMotion = usePrefersReducedMotion();
   const [scanAngle, setScanAngle] = useState(0);
   const [isScanning, setIsScanning] = useState(false);
   const [sightings, setSightings] = useState<Sighting[]>([]);
   const [message, setMessage] = useState('');
-  const [discoveredCount, setDiscoveredCount] = useState(0);
   const idRef = useRef(0);
   const messageTimer = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!isScanning) return;
+    if (!isScanning || reducedMotion) return;
     const interval = window.setInterval(() => {
       setScanAngle(prev => (prev + 3) % 360);
     }, 50);
     return () => window.clearInterval(interval);
-  }, [isScanning]);
+  }, [isScanning, reducedMotion]);
 
   useEffect(() => () => {
     if (messageTimer.current) window.clearTimeout(messageTimer.current);
   }, []);
 
-  const showMessage = (text: string) => {
+  const showMessage = useCallback((text: string) => {
     setMessage(text);
     if (messageTimer.current) window.clearTimeout(messageTimer.current);
     messageTimer.current = window.setTimeout(() => setMessage(''), 3000);
-  };
+  }, []);
 
-  const generateSighting = () => {
+  const generateSighting = useCallback(() => {
+    if (lookoutCount >= lookoutMax) {
+      showMessage("Le guet a déjà repéré trois choses aujourd'hui. Revenez demain.");
+      return;
+    }
+    if (!onObserve()) {
+      showMessage("L'horizon se repose. Laissez vos yeux respirer.");
+      return;
+    }
     const types: Sighting['type'][] = ['ship', 'land', 'whale', 'dolphin'];
     const type = types[Math.floor(Math.random() * types.length)];
+    const landIndex = idRef.current % LAND_NAMES.length;
+    const label = type === 'land' ? LAND_NAMES[landIndex] : SIGHTING_LABELS[type];
     const sighting: Sighting = {
       id: idRef.current++,
       x: 20 + Math.random() * 60,
       y: 20 + Math.random() * 40,
       type,
+      label,
       discovered: false,
     };
     setSightings(prev => [...prev.slice(-4), sighting]);
-    showMessage(SIGHTING_MESSAGES[type]);
+    showMessage(type === 'land' ? `Terre en vue : ${label} !` : SIGHTING_MESSAGES[type]);
     play('loot', 0.4);
-  };
+  }, [lookoutCount, lookoutMax, onObserve, play, showMessage]);
+
+  useEffect(() => {
+    if (!isScanning) return;
+    const interval = window.setInterval(generateSighting, OBSERVE_COOLDOWN * 2);
+    return () => window.clearInterval(interval);
+  }, [isScanning, generateSighting]);
 
   const discoverSighting = (id: number) => {
     const sighting = sightings.find(item => item.id === id);
@@ -77,10 +118,11 @@ export default function CrowsNest({ wheelAngle, onDiscover }: CrowsNestProps) {
     setSightings(prev => prev.map(item => (
       item.id === id ? { ...item, discovered: true } : item
     )));
-    setDiscoveredCount(prev => prev + 1);
-    onDiscover?.(SIGHTING_LABELS[sighting.type]);
+    onSighting(sighting.type, sighting.label);
     play('loot', 0.6);
   };
+
+  const localDiscovered = sightings.filter(s => s.discovered).length;
 
   return (
     <div className="relative flex flex-col items-center gap-4">
@@ -127,7 +169,7 @@ export default function CrowsNest({ wheelAngle, onDiscover }: CrowsNestProps) {
             type="button"
             onClick={() => discoverSighting(s.id)}
             disabled={s.discovered}
-            aria-label={s.discovered ? `${SIGHTING_LABELS[s.type]} découvert` : `Découvrir : ${SIGHTING_LABELS[s.type]}`}
+            aria-label={s.discovered ? `${s.label} découvert` : `Découvrir : ${s.label}`}
             className={`absolute flex h-11 w-11 items-center justify-center transition-all ${
               s.discovered ? 'opacity-50 scale-75' : 'opacity-100 scale-100 animate-pulse'
             }`}
@@ -157,9 +199,8 @@ export default function CrowsNest({ wheelAngle, onDiscover }: CrowsNestProps) {
           aria-hidden="true"
           style={{ transform: `translateX(calc(-50% + ${Math.sin((wheelAngle * Math.PI) / 180) * 60}px))` }}
         >
-          ⛵
+          <img src="./images/ship.webp" alt="" className="h-9 w-14 rounded object-cover shadow-lg" />
         </div>
-
       </div>
 
       {message && (
@@ -191,8 +232,11 @@ export default function CrowsNest({ wheelAngle, onDiscover }: CrowsNestProps) {
       </div>
 
       <div className="text-amber-400/60 text-sm" aria-live="polite">
-        Découvertes : {discoveredCount}
+        Guet du jour : {lookoutCount}/{lookoutMax} · Journal : {discoveryCount} · Repérés : {localDiscovered}
       </div>
+      <p className="max-w-sm text-center text-[11px] text-amber-400/40">
+        Un navire rapporte 20 or, une baleine 6 % de vivres, un banc de dauphins 2 %. Une île rejoint le journal.
+      </p>
     </div>
   );
 }

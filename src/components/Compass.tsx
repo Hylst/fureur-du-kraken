@@ -2,6 +2,8 @@ import { headingName, normalizeAngle } from '../utils/heading';
 
 interface CompassProps {
   heading: number;
+  targetBearing: number;
+  distance: number;
 }
 
 const CARDINALS = [
@@ -15,9 +17,13 @@ const CARDINALS = [
   { angle: 315, label: 'NO' },
 ];
 
-export default function Compass({ heading }: CompassProps) {
+export default function Compass({ heading, targetBearing, distance }: CompassProps) {
   const value = normalizeAngle(heading);
   const name = headingName(value);
+  const targetRad = ((targetBearing - 90) * Math.PI) / 180;
+  const targetX = 100 + Math.cos(targetRad) * 72;
+  const targetY = 100 + Math.sin(targetRad) * 72;
+  const distanceLabel = distance.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
   return (
     <div className="flex flex-col items-center gap-3">
@@ -28,7 +34,7 @@ export default function Compass({ heading }: CompassProps) {
       <div
         className="relative w-48 h-48 rounded-full shadow-2xl select-none"
         role="img"
-        aria-label={`Boussole : cap ${name}, ${Math.round(value)} degrés`}
+        aria-label={`Boussole : cap ${name}, ${Math.round(value)} degrés, cap visé ${Math.round(targetBearing)} degrés, ${distanceLabel} lieues restantes`}
         style={{
           background: 'radial-gradient(circle at 40% 35%, #2a2a2a 0%, #1a1a1a 50%, #0a0a0a 100%)',
           border: '6px solid #5a3d0a',
@@ -75,12 +81,18 @@ export default function Compass({ heading }: CompassProps) {
           })}
 
           <circle cx="100" cy="100" r="88" fill="none" stroke="#5a3d0a" strokeWidth="1" strokeDasharray="2 4" />
+          <polygon
+            points={`${targetX},${targetY - 6} ${targetX + 5},${targetY + 4} ${targetX - 5},${targetY + 4}`}
+            fill="#fbbf24"
+            stroke="#5a3d0a"
+            strokeWidth="1"
+          />
         </svg>
 
         <div
           className="absolute inset-0 flex items-center justify-center transition-transform duration-500"
           aria-hidden="true"
-          style={{ transform: `rotate(${-value}deg)` }}
+          style={{ transform: `rotate(${value}deg)` }}
         >
           <svg width="160" height="160" viewBox="0 0 160 160">
             <polygon points="80,25 85,78 80,75 75,78" fill="#cc3333" />
@@ -108,6 +120,16 @@ export default function Compass({ heading }: CompassProps) {
         </div>
         <div className="text-amber-400/60 text-xs font-mono">
           {Math.round(value)}°
+        </div>
+        <div className="mt-2 grid grid-cols-2 gap-3 border-t border-amber-800/30 pt-2 text-xs">
+          <div>
+            <div className="text-amber-500/50">Cap visé</div>
+            <div className="font-bold text-amber-200">{Math.round(targetBearing)}°</div>
+          </div>
+          <div>
+            <div className="text-amber-500/50">Distance</div>
+            <div className="font-bold text-amber-200">{distanceLabel} lieues</div>
+          </div>
         </div>
       </div>
 

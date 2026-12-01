@@ -1,18 +1,31 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAudio } from '../hooks/useAudio';
 import { normalizeAngle } from '../utils/heading';
 
 interface SteeringWheelProps {
   onTurn: (angle: number) => void;
+  resetKey?: number;
+  initialAngle?: number;
 }
 
-export default function SteeringWheel({ onTurn }: SteeringWheelProps) {
+export default function SteeringWheel({ onTurn, resetKey = 0, initialAngle = 0 }: SteeringWheelProps) {
   const { play } = useAudio();
-  const [rotation, setRotation] = useState(0);
+  const [rotation, setRotation] = useState(initialAngle);
   const [dragging, setDragging] = useState(false);
-  const rotationRef = useRef(0);
+  const rotationRef = useRef(initialAngle);
   const startAngleRef = useRef(0);
   const lastEmitRef = useRef(0);
+  const firstReset = useRef(true);
+
+  useEffect(() => {
+    if (firstReset.current) {
+      firstReset.current = false;
+      return;
+    }
+    rotationRef.current = 0;
+    setRotation(0);
+    onTurn(0);
+  }, [resetKey, onTurn]);
 
   const angleAt = (event: React.PointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -30,6 +43,7 @@ export default function SteeringWheel({ onTurn }: SteeringWheelProps) {
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
+    play('creak', 0.35);
     setDragging(true);
     startAngleRef.current = angleAt(event) - rotationRef.current;
   };

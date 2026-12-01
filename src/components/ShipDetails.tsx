@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react';
 import type { GameState } from '../hooks/useGameState';
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 
 interface ShipDetailsProps {
-  isDay: boolean;
-  onToggleDay: () => void;
   gameState: GameState;
   onRepair: (amount: number) => void;
   onBuySupplies: (amount: number) => void;
@@ -12,9 +11,20 @@ interface ShipDetailsProps {
 const REPAIR_COST = 10;
 const SUPPLIES_COST = 10;
 
-export default function ShipDetails({ isDay, onToggleDay, gameState, onRepair, onBuySupplies }: ShipDetailsProps) {
+const SEA_STATE: Record<GameState['weather'], string> = {
+  clear: 'Mer calme - Beaufort 2',
+  cloudy: 'Mer peu agitée - Beaufort 3',
+  rain: 'Mer agitée - Beaufort 5',
+  storm: 'Mer forte - Beaufort 7',
+  fog: 'Mer calme, visibilité réduite - Beaufort 2',
+};
+
+export default function ShipDetails({ gameState, onRepair, onBuySupplies }: ShipDetailsProps) {
   const [crewMessages, setCrewMessages] = useState<string[]>([]);
   const [wavePhase, setWavePhase] = useState(0);
+  const reducedMotion = usePrefersReducedMotion();
+  const hullColor = gameState.shipCondition > 60 ? '#10b981' : gameState.shipCondition > 30 ? '#f59e0b' : '#ef4444';
+  const suppliesColor = gameState.supplies > 60 ? '#10b981' : gameState.supplies > 30 ? '#f59e0b' : '#ef4444';
 
   useEffect(() => {
     const messages = [
@@ -40,11 +50,15 @@ export default function ShipDetails({ isDay, onToggleDay, gameState, onRepair, o
   }, []);
 
   useEffect(() => {
+    if (reducedMotion) {
+      setWavePhase(0);
+      return;
+    }
     const interval = setInterval(() => {
       setWavePhase(prev => (prev + 0.1) % (Math.PI * 2));
     }, 100);
     return () => clearInterval(interval);
-  }, []);
+  }, [reducedMotion]);
 
   const getMoodDescription = (mood: GameState['crewMood']) => {
     switch (mood) {
@@ -57,45 +71,18 @@ export default function ShipDetails({ isDay, onToggleDay, gameState, onRepair, o
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-center gap-4 p-4 bg-black/40 rounded-xl border border-amber-800/30">
-        <span className={`text-sm transition-colors ${isDay ? 'text-amber-200 font-bold' : 'text-sky-300/50'}`} style={{ fontFamily: 'Georgia, serif' }}>
-          ☀️ Jour
-        </span>
-        <button
-          type="button"
-          onClick={onToggleDay}
-          aria-pressed={!isDay}
-          aria-label="Basculer entre le jour et la nuit"
-          className="w-20 h-11 rounded-full relative transition-all shadow-inner overflow-hidden"
-          style={{ background: isDay ? '#c9971e' : '#1a3a5c' }}
-        >
-          <span
-            className="absolute top-1.5 w-8 h-8 rounded-full transition-all shadow-md"
-            aria-hidden="true"
-            style={{
-              left: isDay ? '42px' : '6px',
-              background: isDay
-                ? 'radial-gradient(circle at 35% 35%, #FFF7A0, #F7D070)'
-                : 'radial-gradient(circle at 35% 35%, #e0e0e0, #999)',
-            }}
-          />
-        </button>
-        <span className={`text-sm transition-colors ${!isDay ? 'text-sky-200 font-bold' : 'text-amber-300/50'}`} style={{ fontFamily: 'Georgia, serif' }}>
-          🌙 Nuit
-        </span>
-      </div>
-
       <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <div className="bg-gradient-to-br from-amber-900/40 to-black/60 rounded-xl p-4 border border-amber-800/30">
           <div className="flex items-center justify-between mb-2">
             <span className="text-amber-300/60 text-xs">ÉTAT DE LA COQUE</span>
             <span className="text-2xl" aria-hidden="true">🚢</span>
           </div>
-          <div className="text-2xl font-bold text-amber-200">{gameState.shipCondition}%</div>
+          <div className={`text-2xl font-bold ${gameState.shipCondition < 35 ? 'text-red-300' : 'text-amber-200'}`}>{gameState.shipCondition}%</div>
+          {gameState.shipCondition < 35 && <div className="text-[10px] font-bold text-red-300">Coque critique</div>}
           <div className="h-2 bg-gray-800 rounded-full mt-2 overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-red-600 via-yellow-500 to-green-500 transition-all duration-500"
-              style={{ width: `${gameState.shipCondition}%` }}
+              className="h-full transition-all duration-500"
+              style={{ width: `${gameState.shipCondition}%`, background: hullColor }}
             />
           </div>
         </div>
@@ -108,8 +95,8 @@ export default function ShipDetails({ isDay, onToggleDay, gameState, onRepair, o
           <div className="text-2xl font-bold text-amber-200">{gameState.supplies}%</div>
           <div className="h-2 bg-gray-800 rounded-full mt-2 overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-red-600 via-yellow-500 to-green-500 transition-all duration-500"
-              style={{ width: `${gameState.supplies}%` }}
+              className="h-full transition-all duration-500"
+              style={{ width: `${gameState.supplies}%`, background: suppliesColor }}
             />
           </div>
         </div>
@@ -163,12 +150,15 @@ export default function ShipDetails({ isDay, onToggleDay, gameState, onRepair, o
           </span>
         </div>
         <p className="text-amber-200 text-center font-bold">{getMoodDescription(gameState.crewMood)}</p>
+        {gameState.supplies <= 0 && (
+          <p className="mt-2 text-center text-xs font-bold text-red-300">Réserves vides : la mutinerie menace.</p>
+        )}
       </div>
 
       <div className="bg-black/30 border border-amber-800/20 rounded-xl p-4">
-        <h4 className="text-amber-300/80 text-xs tracking-wider mb-3 text-center">
+        <h3 className="text-amber-300/80 text-xs tracking-wider mb-3 text-center">
           🌊 ÉTAT DE LA MER
-        </h4>
+        </h3>
         <svg width="100%" height="60" viewBox="0 0 200 60" className="overflow-visible" aria-hidden="true">
           {Array.from({ length: 3 }).map((_, layer) => (
             <path
@@ -185,14 +175,14 @@ export default function ShipDetails({ isDay, onToggleDay, gameState, onRepair, o
           ))}
         </svg>
         <p className="text-amber-400/60 text-xs text-center mt-2">
-          Mers modérées - Échelle Beaufort 4
+          {SEA_STATE[gameState.weather]}
         </p>
       </div>
 
       <div className="bg-black/30 border border-amber-800/20 rounded-xl p-4">
-        <h4 className="text-amber-300/80 text-xs tracking-wider mb-3 flex items-center gap-2">
+        <h3 className="text-amber-300/80 text-xs tracking-wider mb-3 flex items-center gap-2">
           <span aria-hidden="true">📜</span> PAROLES D'ÉQUIPAGE
-        </h4>
+        </h3>
         <div className="space-y-2">
           {crewMessages.map((msg, i) => (
             <div

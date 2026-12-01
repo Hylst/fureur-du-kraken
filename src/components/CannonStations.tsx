@@ -1,5 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useAudio } from '../hooks/useAudio';
+import type { CannonSide } from '../hooks/useGameState';
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 
 interface SmokePuff {
   id: number;
@@ -13,8 +15,9 @@ interface Cannonball {
 
 const CANNON_NAMES = ['Folie du Capitaine', 'Morsure du Kraken', 'Davy Jones'];
 
-export default function CannonStations({ side }: { side: 'port' | 'starboard' }) {
+export default function CannonStations({ side, combat = false, onFire }: { side: CannonSide; combat?: boolean; onFire?: (side: CannonSide) => boolean }) {
   const { play } = useAudio();
+  const reducedMotion = usePrefersReducedMotion();
   const [firing, setFiring] = useState<boolean[]>([false, false, false]);
   const [smoke, setSmoke] = useState<SmokePuff[]>([]);
   const [cannonballs, setCannonballs] = useState<Cannonball[]>([]);
@@ -36,10 +39,13 @@ export default function CannonStations({ side }: { side: 'port' | 'starboard' })
 
   const fireCannon = useCallback((index: number) => {
     if (ammo[index] <= 0 || firing[index]) return;
+    if (onFire && !onFire(side)) return;
 
     play('fire', 0.8);
-    document.body.classList.add('shake');
-    later(() => document.body.classList.remove('shake'), 500);
+    if (!reducedMotion) {
+      document.body.classList.add('shake');
+      later(() => document.body.classList.remove('shake'), 500);
+    }
 
     setAmmo(prev => {
       const next = [...prev];
@@ -87,12 +93,7 @@ export default function CannonStations({ side }: { side: 'port' | 'starboard' })
         return next;
       });
     }, 3000);
-  }, [ammo, firing, later, play]);
-
-  const reloadAll = () => {
-    play('click', 0.4);
-    setAmmo([10, 10, 10]);
-  };
+  }, [ammo, firing, later, play, onFire, side, reducedMotion]);
 
   return (
     <div className="relative flex flex-col items-center gap-4 w-full">
@@ -101,11 +102,7 @@ export default function CannonStations({ side }: { side: 'port' | 'starboard' })
       </h3>
 
       <div className="flex items-center gap-2 text-amber-300/80 text-sm">
-        <span aria-live="polite">Score : {score}</span>
-        <span aria-hidden="true">|</span>
-        <button type="button" onClick={reloadAll} className="min-h-11 px-2 hover:text-amber-200 transition-colors underline">
-          Recharger tout
-        </button>
+        <span aria-live="polite">{combat ? 'Canons prêts' : `Tirs d'entraînement : ${score}`}</span>
       </div>
 
       <div className="relative w-full max-w-[500px] h-[200px]">
