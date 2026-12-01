@@ -24,6 +24,11 @@ runtime.
 Les quatre sons (`ocean`, `cannon`, `click`, `coin`) sont générés localement
 avec ffmpeg. Ils ne viennent d'aucune bibliothèque tierce.
 
+## Crédits
+
+Créé par Geoffroy Streit (Hylst), avec l'aide d'une IA. Graphismes générés
+par IA.
+
 ## Licence
 
 AGPL-3.0-or-later. Voir `LICENSE`.
