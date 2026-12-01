@@ -99,7 +99,7 @@ export default function TreasureMap({ discoveries, onDiscover }: TreasureMapProp
             maxWidth: '82vw',
             height: '320px',
             backgroundColor: '#a0782c',
-            backgroundImage: "url('/images/parchment.webp')",
+            backgroundImage: "url('./images/parchment.webp')",
             backgroundSize: 'cover',
             backgroundPosition: 'center',
           }}
