@@ -235,7 +235,7 @@ export default function App() {
                 avec l'aide d'une IA
               </p>
               <p className="text-amber-500/30 text-[9px] sm:text-[10px] tracking-wider mt-1" style={{ fontFamily: 'Georgia, serif' }}>
-                Graphismes générés par IA
+                Graphismes, musique et bruitages générés par IA
               </p>
             </div>
           </div>
