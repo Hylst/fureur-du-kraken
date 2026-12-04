@@ -418,6 +418,10 @@ export const useGameState = () => {
     setState(createInitialState());
   }, []);
 
+  const setPaused = useCallback((paused: boolean) => {
+    setState(prev => ({ ...prev, paused, lastInteractionAt: Date.now() }));
+  }, []);
+
   // Le temps avance tout seul : météo, jours et moral suivent.
   useEffect(() => {
     const interval = window.setInterval(() => advanceTime(false), 30000);
@@ -550,6 +554,7 @@ export const useGameState = () => {
     dodge,
     tryLookout,
     restart,
+    setPaused,
     speed: speedFor(state),
     weatherLabel: WEATHER_LABELS[state.weather],
     timeLabel: TIME_LABELS[state.timeOfDay],

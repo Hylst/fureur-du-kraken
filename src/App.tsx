@@ -33,13 +33,16 @@ export default function App() {
     dodge,
     tryLookout,
     restart,
+    setPaused,
     speed,
     weatherLabel,
     timeLabel,
   } = useGameState();
   const [activeTab, setActiveTab] = useState<Tab>('deck');
   const [muted, setMuted] = useState(false);
-  const [showIntro, setShowIntro] = useState(true);
+  const [showIntro, setShowIntro] = useState(() => {
+    try { return !window.localStorage.getItem('hylst-kraken-v1'); } catch { return true; }
+  });
   const lastPhase = useRef(gameState.phase);
   const fmt = (value: number) => value.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
@@ -60,9 +63,8 @@ export default function App() {
   }, [muted]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setShowIntro(false), 3500);
-    return () => clearTimeout(timer);
-  }, []);
+    setPaused(showIntro);
+  }, [showIntro, setPaused]);
 
   useEffect(() => {
     if (lastPhase.current !== 'kraken' && gameState.phase === 'kraken') {
@@ -126,38 +128,44 @@ export default function App() {
 
       {showIntro && (
         <div
-          className="absolute inset-0 z-50 flex items-center justify-center bg-black/90 transition-opacity duration-1000"
-          role="presentation"
+          className="fixed inset-0 z-[70] overflow-y-auto bg-[#050b14]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="intro-title"
           onPointerDown={() => setShowIntro(false)}
         >
           <img src="./images/kraken.webp" alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" />
-          <div className="relative z-10 text-center px-4">
-            <p
-              className="text-5xl md:text-7xl font-bold text-amber-300 mb-4 tracking-widest"
-              style={{ fontFamily: 'Georgia, serif', textShadow: '0 0 30px rgba(212,168,51,0.5)' }}
-            >
-              LA FUREUR
-              <br />
-              DU KRAKEN
-            </p>
-            <p className="text-amber-400/60 text-lg tracking-widest animate-pulse">
-              Une odyssée maritime
-            </p>
-            <p className="text-amber-500/40 text-xs mt-6">Touchez l'écran pour larguer les amarres</p>
-            <button
-              type="button"
-              onClick={() => setShowIntro(false)}
-              className="mt-5 min-h-11 rounded-lg border border-amber-600/60 bg-amber-900/60 px-5 py-2 text-sm font-bold text-amber-100 transition hover:bg-amber-800/80 active:scale-95"
-            >
-              Larguer les amarres
-            </button>
+          <div className="relative z-10 flex min-h-full items-center justify-center px-4 py-10">
+            <div className="text-center">
+              <p
+                id="intro-title"
+                className="text-5xl md:text-7xl font-bold text-amber-300 mb-4 tracking-widest"
+                style={{ fontFamily: 'Georgia, serif', textShadow: '0 0 30px rgba(212,168,51,0.5)' }}
+              >
+                LA FUREUR
+                <br />
+                DU KRAKEN
+              </p>
+              <p className="text-amber-400/60 text-lg tracking-widest animate-pulse">
+                Une odyssée maritime
+              </p>
+              <p className="text-amber-500/40 text-xs mt-6">Touchez l'écran pour larguer les amarres</p>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setShowIntro(false)}
+                className="mt-5 min-h-11 rounded-lg border border-amber-600/60 bg-amber-900/60 px-5 py-2 text-sm font-bold text-amber-100 transition hover:bg-amber-800/80 active:scale-95"
+              >
+                Larguer les amarres
+              </button>
+            </div>
           </div>
         </div>
       )}
 
       <main
         className="relative z-10 flex flex-col items-center justify-center min-h-screen py-6 px-3 sm:px-4"
-        inert={gameState.phase === 'won' || gameState.phase === 'lost' ? true : undefined}
+        inert={showIntro || gameState.phase === 'won' || gameState.phase === 'lost' ? true : undefined}
       >
         <div className="w-full max-w-6xl">
 
