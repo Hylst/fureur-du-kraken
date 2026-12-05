@@ -1,13 +1,14 @@
 {
   "name": "fureur-du-kraken-hylst",
   "private": true,
-  "version": "1.1.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run"
   },
   "dependencies": {
     "react": "19.2.6",
@@ -22,7 +23,8 @@
     "tailwindcss": "4.1.17",
     "typescript": "5.9.3",
     "vite": "7.3.2",
-    "vite-plugin-singlefile": "2.3.0"
+    "vite-plugin-singlefile": "2.3.0",
+    "vitest": "^5.1.2"
   },
   "description": "La Fureur du Kraken : jeu pirate de navigation, canons, carte au trésor, guet et pêche, jouable au doigt.",
   "license": "AGPL-3.0-or-later",
